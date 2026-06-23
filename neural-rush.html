@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeuralRush</title>
+<style>
+  :root {
+    --cyan: #00f5ff;
+    --purple: #bf00ff;
+    --yellow: #ffe600;
+    --green: #00ff88;
+    --red: #ff3355;
+    --bg: #080c14;
+    --surface: #0e1520;
+    --surface2: #1a2235;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: #e0e8ff;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .screen { display: none; width: 100%; max-width: 540px; padding: 24px; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; }
+
+  /* ── SPLASH ── */
+  #splash { gap: 28px; text-align: center; }
+
+  .logo {
+    font-size: 3.2rem;
+    font-weight: 900;
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, var(--cyan), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: logoPulse 3s ease-in-out infinite;
+  }
+
+  @keyframes logoPulse {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.3); }
+  }
+
+  .tagline { color: #7a8aaa; font-size: 1rem; letter-spacing: 2px; text-transform: uppercase; }
+
+  .best-score-box {
+    background: var(--surface);
+    border: 1px solid var(--surface2);
+    border-radius: 12px;
+    padding: 14px 32px;
+    font-size: 0.85rem;
+    color: #7a8aaa;
+    letter-spacing: 1px;
+  }
+  .best-score-box span { color: var(--yellow); font-size: 1.4rem; font-weight: 700; display: block; margin-top: 4px; }
+
+  .challenge-preview {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 16px;
+    width: 100%;
+    font-size: 0.82rem;
+    color: #5a6a8a;
+    line-height: 1.8;
+    text-align: left;
+  }
+  .challenge-preview b { color: var(--cyan); }
+
+  .btn-start {
+    background: linear-gradient(135deg, var(--cyan), var(--purple));
+    color: #000;
+    font-size: 1.1rem;
+    font-weight: 800;
+    padding: 16px 56px;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    transition: transform 0.1s, filter 0.1s;
+    box-shadow: 0 0 30px rgba(0,245,255,0.3);
+  }
+  .btn-start:hover { transform: scale(1.05); filter: brightness(1.15); }
+  .btn-start:active { transform: scale(0.97); }
+
+  /* ── GAME ── */
+  #game { gap: 16px; }
+
+  .hud {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .hud-chip {
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 0.75rem;
+    color: #7a8aaa;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-align: center;
+  }
+  .hud-chip strong { display: block; font-size: 1.1rem; color: #e0e8ff; margin-top: 1px; }
+
+  #combo-chip { transition: background 0.3s; }
+  #combo-chip.hot { background: linear-gradient(135deg, #3a1500, #5a2000); border: 1px solid #ff6600; }
+  #combo-chip.hot strong { color: #ff9933; }
+  #combo-chip.insane { background: linear-gradient(135deg, #3a0050, #600090); border: 1px solid var(--purple); }
+  #combo-chip.insane strong { color: var(--purple); }
+
+  .lives { display: flex; gap: 6px; }
+  .heart { font-size: 1.2rem; transition: opacity 0.3s; }
+  .heart.lost { opacity: 0.2; }
+
+  .timer-wrap {
+    width: 100%;
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  #timer-bar {
+    height: 100%;
+    width: 100%;
+    border-radius: 4px;
+    background: var(--cyan);
+    transition: width linear, background 0.3s;
+  }
+  #timer-bar.warn { background: var(--yellow); }
+  #timer-bar.danger { background: var(--red); }
+
+  .challenge-type {
+    font-size: 0.72rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--purple);
+    font-weight: 600;
+  }
+
+  #challenge-box {
+    width: 100%;
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 28px 24px;
+    min-height: 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #challenge-box::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 16px;
+    border: 1px solid transparent;
+    background: linear-gradient(var(--surface), var(--surface)) padding-box,
+                linear-gradient(135deg, var(--cyan)22, var(--purple)22) border-box;
+  }
+
+  .challenge-prompt {
+    font-size: 2rem;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.2;
+    z-index: 1;
+  }
+
+  .stroop-word {
+    font-size: 2.8rem;
+    font-weight: 900;
+    letter-spacing: 4px;
+    z-index: 1;
+  }
+
+  .memory-symbols {
+    display: flex;
+    gap: 16px;
+    font-size: 2.4rem;
+    z-index: 1;
+  }
+
+  .sub-prompt {
+    font-size: 0.8rem;
+    color: #5a6a8a;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    z-index: 1;
+  }
+
+  .answers {
+    width: 100%;
+    display: grid;
+    gap: 10px;
+  }
+  .answers.grid-2 { grid-template-columns: 1fr 1fr; }
+  .answers.grid-4 { grid-template-columns: 1fr 1fr; }
+
+  .ans-btn {
+    background: var(--surface);
+    border: 1px solid var(--surface2);
+    color: #e0e8ff;
+    font-size: 1.1rem;
+    font-weight: 600;
+    padding: 16px 12px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.1s, border-color 0.1s, transform 0.1s;
+    position: relative;
+    overflow: hidden;
+  }
+  .ans-btn:hover { background: var(--surface2); border-color: var(--cyan)55; }
+  .ans-btn:active { transform: scale(0.96); }
+  .ans-btn.correct { background: #003320; border-color: var(--green); color: var(--green); }
+  .ans-btn.wrong { background: #330010; border-color: var(--red); color: var(--red); }
+
+  #score-popup {
+    position: fixed;
+    top: 40%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 1.4rem;
+    font-weight: 900;
+    color: var(--green);
+    pointer-events: none;
+    opacity: 0;
+    z-index: 100;
+  }
+
+  /* Animations */
+  @keyframes correctPop {
+    0% { transform: scale(1); }
+    30% { transform: scale(1.03); }
+    100% { transform: scale(1); }
+  }
+  @keyframes wrongShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+  @keyframes scoreFloat {
+    0% { opacity: 1; transform: translateX(-50%) translateY(0); }
+    100% { opacity: 0; transform: translateX(-50%) translateY(-60px); }
+  }
+  @keyframes levelUp {
+    0% { opacity: 0; transform: translateX(-50%) translateY(10px) scale(0.8); }
+    30% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1.1); }
+    70% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(-50%) translateY(-40px) scale(0.9); }
+  }
+
+  #challenge-box.correct-anim { animation: correctPop 0.25s ease; }
+  #challenge-box.wrong-anim { animation: wrongShake 0.3s ease; }
+
+  /* Particles */
+  .particle {
+    position: fixed;
+    pointer-events: none;
+    border-radius: 50%;
+    z-index: 200;
+    animation: particleFly 0.7s ease-out forwards;
+  }
+  @keyframes particleFly {
+    0% { opacity: 1; transform: translate(0,0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0); }
+  }
+
+  #level-banner {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    background: linear-gradient(135deg, var(--cyan), var(--purple));
+    color: #000;
+    font-weight: 900;
+    font-size: 1.1rem;
+    padding: 10px 28px;
+    border-radius: 50px;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 150;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* ── END ── */
+  #end { gap: 20px; text-align: center; }
+
+  .end-title {
+    font-size: 2rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--yellow), var(--red));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .stats-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 16px 12px;
+    font-size: 0.75rem;
+    color: #5a6a8a;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-align: center;
+  }
+  .stat-card .val {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--cyan);
+    display: block;
+    margin-top: 4px;
+  }
+  .stat-card .val.gold { color: var(--yellow); }
+  .stat-card .val.green { color: var(--green); }
+  .stat-card .val.purple { color: var(--purple); }
+
+  .new-best {
+    color: var(--yellow);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    animation: logoPulse 1s infinite;
+  }
+
+  #fire-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0;
+    transition: opacity 0.5s;
+    background: radial-gradient(ellipse at center, transparent 40%, #ff660008 100%);
+    border: 2px solid transparent;
+  }
+  #fire-overlay.on {
+    opacity: 1;
+    border-color: #ff660022;
+    box-shadow: inset 0 0 60px #ff660015;
+  }
+</style>
+</head>
+<body>
+
+<div id="fire-overlay"></div>
+<div id="score-popup">+0</div>
+<div id="level-banner">LEVEL UP!</div>
+
+<!-- SPLASH -->
+<div id="splash" class="screen active">
+  <div class="logo">NeuralRush</div>
+  <div class="tagline">Train Your Brain · Think Faster</div>
+  <div class="best-score-box">
+    Best Score
+    <span id="splash-best">—</span>
+  </div>
+  <div class="challenge-preview">
+    <b>🔢 Math Blitz</b> — Mental arithmetic under pressure<br>
+    <b>🎨 Stroop Test</b> — Ignore the word, read the color<br>
+    <b>🔢 Sequences</b> — Spot the pattern, find what's next<br>
+    <b>💾 Memory Flash</b> — Remember what you saw<br>
+    <b>⚡ True/False</b> — Fast logic judgements
+  </div>
+  <button class="btn-start" onclick="startGame()">START</button>
+</div>
+
+<!-- GAME -->
+<div id="game" class="screen">
+  <div class="hud">
+    <div class="hud-chip">Level<strong id="hud-level">1</strong></div>
+    <div class="hud-chip">Score<strong id="hud-score">0</strong></div>
+    <div class="hud-chip" id="combo-chip">Combo<strong id="hud-combo">1×</strong></div>
+    <div class="lives" id="lives-display"></div>
+  </div>
+  <div class="timer-wrap"><div id="timer-bar"></div></div>
+  <div class="challenge-type" id="challenge-type">—</div>
+  <div id="challenge-box">
+    <div class="challenge-prompt" id="challenge-prompt"></div>
+    <div class="sub-prompt" id="challenge-sub"></div>
+  </div>
+  <div class="answers" id="answers"></div>
+</div>
+
+<!-- END -->
+<div id="end" class="screen">
+  <div class="end-title">Game Over</div>
+  <div id="new-best-msg" class="new-best" style="display:none">⭐ New Best Score! ⭐</div>
+  <div class="stats-grid">
+    <div class="stat-card">Final Score<span class="val gold" id="end-score">0</span></div>
+    <div class="stat-card">Level Reached<span class="val" id="end-level">1</span></div>
+    <div class="stat-card">Accuracy<span class="val green" id="end-acc">0%</span></div>
+    <div class="stat-card">Best Combo<span class="val purple" id="end-combo">1×</span></div>
+    <div class="stat-card">Avg Speed<span class="val" id="end-speed">0ms</span></div>
+    <div class="stat-card">Questions<span class="val" id="end-qs">0</span></div>
+  </div>
+  <button class="btn-start" onclick="startGame()">PLAY AGAIN</button>
+  <button class="btn-start" style="background:var(--surface);color:#e0e8ff;box-shadow:none;border:1px solid var(--surface2)" onclick="showSplash()">MENU</button>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────
+const COMBO_STEPS = [1, 2, 3, 5, 10];
+const MAX_LIVES = 3;
+
+let state = {};
+let tickInterval = null;
+let lastChallengeType = null;
+
+function initState() {
+  state = {
+    score: 0,
+    combo: 0,       // index into COMBO_STEPS
+    level: 1,
+    lives: MAX_LIVES,
+    questionsInLevel: 0,
+    totalQuestions: 0,
+    correctAnswers: 0,
+    bestComboIdx: 0,
+    reactionTimes: [],
+    questionStartTime: 0,
+    timerMs: 5000,
+    timerRemaining: 5000,
+    answered: false,
+    current: null,
+  };
+}
+
+function timeLimit() {
+  const l = state.level;
+  if (l <= 3) return 5000;
+  if (l <= 6) return 4000;
+  if (l <= 10) return 3000;
+  return 2500;
+}
+
+function mathRange() {
+  const l = state.level;
+  if (l <= 3) return 20;
+  if (l <= 6) return 50;
+  if (l <= 10) return 99;
+  return 499;
+}
+
+function memoryCount() {
+  const l = state.level;
+  if (l <= 3) return 3;
+  if (l <= 6) return 4;
+  return 5;
+}
+
+// ── CHALLENGE GENERATORS ───────────────────────────────────────
+const SYMBOLS = ['★', '●', '▲', '■', '◆', '✦', '❋', '⬟', '⬡', '✿'];
+const COLORS = ['#ff3355','#00f5ff','#ffe600','#00ff88','#bf00ff','#ff8800'];
+const COLOR_NAMES = ['RED', 'CYAN', 'YELLOW', 'GREEN', 'PURPLE', 'ORANGE'];
+
+function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function pick(arr) { return arr[rand(0, arr.length - 1)]; }
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = rand(0, i);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function wrongNumbers(correct, count, range) {
+  const wrongs = new Set();
+  while (wrongs.size < count) {
+    const offset = rand(1, Math.max(5, Math.floor(range * 0.3)));
+    const w = Math.random() < 0.5 ? correct + offset : correct - offset;
+    if (w !== correct && w >= 0) wrongs.add(w);
+  }
+  return [...wrongs];
+}
+
+const generators = {
+  math() {
+    const r = mathRange();
+    const ops = ['+', '-', '×'];
+    let op = pick(state.level <= 2 ? ['+', '-'] : ops);
+    let a, b, answer;
+    if (op === '+') { a = rand(1, r); b = rand(1, r); answer = a + b; }
+    else if (op === '-') { a = rand(1, r); b = rand(1, a); answer = a - b; }
+    else { a = rand(2, Math.min(12, r)); b = rand(2, Math.min(12, r)); answer = a * b; }
+    const wrongs = wrongNumbers(answer, 3, answer + 10);
+    const choices = shuffle([answer, ...wrongs]);
+    return {
+      type: 'math',
+      label: '🔢 Math Blitz',
+      html: `<span class="challenge-prompt">${a} ${op} ${b} = ?</span>`,
+      sub: '',
+      answers: choices.map(String),
+      correct: String(answer),
+      grid: 'grid-2',
+    };
+  },
+
+  stroop() {
+    const wordIdx = rand(0, COLOR_NAMES.length - 1);
+    let colorIdx;
+    do { colorIdx = rand(0, COLORS.length - 1); } while (colorIdx === wordIdx);
+    const word = COLOR_NAMES[wordIdx];
+    const color = COLORS[colorIdx];
+    const correctName = COLOR_NAMES[colorIdx];
+    const wrongOpts = COLOR_NAMES.filter((_, i) => i !== colorIdx);
+    const wrongs = shuffle(wrongOpts).slice(0, 3);
+    const choices = shuffle([correctName, ...wrongs]);
+    return {
+      type: 'stroop',
+      label: '🎨 Stroop Test',
+      html: `<span class="stroop-word" style="color:${color}">${word}</span>`,
+      sub: 'What COLOR is the text?',
+      answers: choices,
+      correct: correctName,
+      grid: 'grid-2',
+    };
+  },
+
+  sequence() {
+    // Arithmetic or geometric sequences
+    const types = ['arith', 'geo', 'arith'];
+    const t = pick(types);
+    let seq, answer;
+    if (t === 'arith') {
+      const start = rand(1, 20);
+      const step = rand(2, 10);
+      seq = [start, start+step, start+step*2, start+step*3, start+step*4];
+      answer = start + step * 5;
+    } else {
+      const start = rand(1, 5);
+      const ratio = rand(2, 3);
+      seq = [start, start*ratio, start*ratio**2, start*ratio**3];
+      answer = start * ratio**4;
+    }
+    const visible = seq.slice(0, -1);
+    const wrongs = wrongNumbers(answer, 3, answer + seq[1]);
+    const choices = shuffle([answer, ...wrongs]);
+    return {
+      type: 'sequence',
+      label: '🔢 Sequence',
+      html: `<span class="challenge-prompt">${visible.join(' → ')} → ?</span>`,
+      sub: '',
+      answers: choices.map(String),
+      correct: String(answer),
+      grid: 'grid-2',
+    };
+  },
+
+  memory() {
+    const count = memoryCount();
+    const pool = shuffle(SYMBOLS).slice(0, count);
+    const correct = JSON.stringify(pool);
+
+    // Generate distractors: swap one symbol
+    function makeDistractor() {
+      const d = [...pool];
+      const idx = rand(0, d.length - 1);
+      const replacements = SYMBOLS.filter(s => !d.includes(s));
+      d[idx] = pick(replacements);
+      return JSON.stringify(d);
+    }
+
+    const distractors = [];
+    while (distractors.length < 3) {
+      const d = makeDistractor();
+      if (d !== correct && !distractors.includes(d)) distractors.push(d);
+    }
+
+    const choices = shuffle([correct, ...distractors]);
+    const choiceLabels = choices.map(c => JSON.parse(c).join(' '));
+    const correctLabel = pool.join(' ');
+
+    return {
+      type: 'memory',
+      label: '💾 Memory Flash',
+      html: `<div class="memory-symbols" id="mem-symbols">${pool.join(' ')}</div>`,
+      sub: 'Remember what you see!',
+      answers: choiceLabels,
+      correct: correctLabel,
+      grid: 'grid-2',
+      memoryPhase: true,
+    };
+  },
+
+  truefalse() {
+    const r = mathRange();
+    const ops = ['+', '-', '×'];
+    let op = pick(state.level <= 3 ? ['+', '-'] : ops);
+    let a, b, real;
+    if (op === '+') { a = rand(2, r); b = rand(2, r); real = a + b; }
+    else if (op === '-') { a = rand(2, r); b = rand(1, a - 1); real = a - b; }
+    else { a = rand(2, Math.min(12, r)); b = rand(2, Math.min(12, r)); real = a * b; }
+
+    const isTrue = Math.random() < 0.5;
+    let shown;
+    if (isTrue) {
+      shown = real;
+    } else {
+      const off = rand(1, Math.max(3, Math.floor(real * 0.2)));
+      shown = Math.random() < 0.5 ? real + off : Math.max(0, real - off);
+      if (shown === real) shown = real + 1;
+    }
+    const correct = isTrue ? 'TRUE' : 'FALSE';
+    return {
+      type: 'truefalse',
+      label: '⚡ True / False',
+      html: `<span class="challenge-prompt">${a} ${op} ${b} = ${shown}</span>`,
+      sub: '',
+      answers: ['TRUE', 'FALSE'],
+      correct,
+      grid: 'grid-2',
+    };
+  }
+};
+
+const typeOrder = ['math', 'stroop', 'truefalse', 'sequence', 'memory', 'math', 'truefalse', 'stroop'];
+let typeIndex = 0;
+
+function nextType() {
+  let t;
+  let tries = 0;
+  do {
+    t = typeOrder[typeIndex % typeOrder.length];
+    typeIndex++;
+    tries++;
+  } while (t === lastChallengeType && tries < 5);
+  lastChallengeType = t;
+  return t;
+}
+
+// ── RENDER ────────────────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showSplash() {
+  clearInterval(tickInterval);
+  const best = localStorage.getItem('nr_best') || '—';
+  document.getElementById('splash-best').textContent = best;
+  showScreen('splash');
+}
+
+function renderLives() {
+  const el = document.getElementById('lives-display');
+  el.innerHTML = '';
+  for (let i = 0; i < MAX_LIVES; i++) {
+    const h = document.createElement('span');
+    h.className = 'heart' + (i >= state.lives ? ' lost' : '');
+    h.textContent = '♥';
+    el.appendChild(h);
+  }
+}
+
+function renderHUD() {
+  document.getElementById('hud-level').textContent = state.level;
+  document.getElementById('hud-score').textContent = state.score;
+  const mult = COMBO_STEPS[Math.min(state.combo, COMBO_STEPS.length - 1)];
+  document.getElementById('hud-combo').textContent = mult + '×';
+  const chip = document.getElementById('combo-chip');
+  chip.className = 'hud-chip';
+  if (state.combo >= 4) chip.classList.add('insane');
+  else if (state.combo >= 2) chip.classList.add('hot');
+  document.getElementById('fire-overlay').className = state.combo >= 3 ? 'on' : '';
+  renderLives();
+}
+
+function renderChallenge(ch) {
+  document.getElementById('challenge-type').textContent = ch.label;
+  document.getElementById('challenge-box').innerHTML = ch.html + `<div class="sub-prompt" id="challenge-sub">${ch.sub}</div>`;
+
+  const answersEl = document.getElementById('answers');
+  answersEl.innerHTML = '';
+  answersEl.className = 'answers ' + (ch.grid || 'grid-2');
+
+  if (ch.memoryPhase) {
+    // Show symbols for 900ms then hide and show answers
+    answersEl.style.visibility = 'hidden';
+    setTimeout(() => {
+      const memEl = document.getElementById('mem-symbols');
+      if (memEl) memEl.style.visibility = 'hidden';
+      document.getElementById('challenge-sub').textContent = 'What did you see?';
+      answersEl.style.visibility = '';
+    }, 900 + (3 - Math.min(state.level / 4, 1)) * 300);
+  }
+
+  ch.answers.forEach(ans => {
+    const btn = document.createElement('button');
+    btn.className = 'ans-btn';
+    btn.textContent = ans;
+    btn.onclick = () => handleAnswer(ans, ch.correct, btn);
+    answersEl.appendChild(btn);
+  });
+
+  state.answered = false;
+  state.questionStartTime = Date.now();
+  startTimer();
+}
+
+// ── TIMER ─────────────────────────────────────────────────────
+function startTimer() {
+  clearInterval(tickInterval);
+  state.timerMs = timeLimit();
+  state.timerRemaining = state.timerMs;
+  updateTimerBar();
+  tickInterval = setInterval(tick, 50);
+}
+
+function tick() {
+  if (state.answered) return;
+  state.timerRemaining -= 50;
+  updateTimerBar();
+  if (state.timerRemaining <= 0) {
+    clearInterval(tickInterval);
+    handleAnswer(null, state.current.correct, null);
+  }
+}
+
+function updateTimerBar() {
+  const bar = document.getElementById('timer-bar');
+  const pct = Math.max(0, state.timerRemaining / state.timerMs * 100);
+  bar.style.width = pct + '%';
+  bar.style.transition = 'width 50ms linear, background 0.3s';
+  bar.className = pct < 25 ? 'danger' : pct < 50 ? 'warn' : '';
+}
+
+// ── ANSWER HANDLING ───────────────────────────────────────────
+function handleAnswer(given, correct, btn) {
+  if (state.answered) return;
+  state.answered = true;
+  clearInterval(tickInterval);
+
+  const rt = Date.now() - state.questionStartTime;
+  state.reactionTimes.push(rt);
+  state.totalQuestions++;
+
+  const isCorrect = given === correct;
+  const box = document.getElementById('challenge-box');
+
+  if (isCorrect) {
+    state.correctAnswers++;
+    state.combo = Math.min(state.combo + 1, COMBO_STEPS.length - 1);
+    if (state.combo > state.bestComboIdx) state.bestComboIdx = state.combo;
+
+    const mult = COMBO_STEPS[state.combo];
+    const timeBonus = Math.floor((state.timerRemaining / state.timerMs) * 50);
+    const pts = (10 + timeBonus) * mult;
+    state.score += pts;
+
+    if (btn) btn.classList.add('correct');
+    box.className = 'correct-anim';
+    box.offsetWidth; // reflow
+    box.className = 'correct-anim';
+    showScorePopup('+' + pts, state.combo >= 3 ? '#ff9933' : '#00ff88');
+
+    if (state.combo >= 3) spawnParticles();
+  } else {
+    state.combo = 0;
+    state.lives--;
+
+    if (btn) btn.classList.add('wrong');
+    // highlight correct
+    document.querySelectorAll('.ans-btn').forEach(b => {
+      if (b.textContent === correct) b.classList.add('correct');
+    });
+    box.style.animation = 'none';
+    box.offsetWidth;
+    box.style.animation = 'wrongShake 0.3s ease';
+  }
+
+  state.questionsInLevel++;
+  renderHUD();
+
+  if (state.lives <= 0) {
+    setTimeout(endGame, 600);
+    return;
+  }
+
+  // Level up every 10 questions
+  if (state.questionsInLevel >= 10) {
+    state.questionsInLevel = 0;
+    state.level++;
+    setTimeout(() => {
+      showLevelBanner();
+      setTimeout(loadNextChallenge, 700);
+    }, 500);
+  } else {
+    setTimeout(loadNextChallenge, 500);
+  }
+}
+
+function showScorePopup(text, color) {
+  const el = document.getElementById('score-popup');
+  el.textContent = text;
+  el.style.color = color;
+  el.style.animation = 'none';
+  el.offsetWidth;
+  el.style.animation = 'scoreFloat 0.8s ease forwards';
+}
+
+function showLevelBanner() {
+  const el = document.getElementById('level-banner');
+  el.textContent = `LEVEL ${state.level}`;
+  el.style.animation = 'none';
+  el.offsetWidth;
+  el.style.animation = 'levelUp 1s ease forwards';
+}
+
+function spawnParticles() {
+  const colors = [var_cyan, '#ff9933', var_purple, var_yellow];
+  for (let i = 0; i < 12; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = rand(4, 10);
+    p.style.cssText = `
+      width:${size}px;height:${size}px;
+      background:${pick(colors)};
+      left:${rand(30,70)}%;top:${rand(30,60)}%;
+      --dx:${rand(-120,120)}px;--dy:${rand(-150,0)}px;
+      animation-duration:${0.5 + Math.random()*0.4}s;
+    `;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 900);
+  }
+}
+
+const var_cyan = '#00f5ff';
+const var_purple = '#bf00ff';
+const var_yellow = '#ffe600';
+
+// ── GAME FLOW ─────────────────────────────────────────────────
+function loadNextChallenge() {
+  const type = nextType();
+  const ch = generators[type]();
+  state.current = ch;
+  renderChallenge(ch);
+  renderHUD();
+}
+
+function startGame() {
+  initState();
+  typeIndex = 0;
+  lastChallengeType = null;
+  showScreen('game');
+  renderHUD();
+  loadNextChallenge();
+}
+
+function endGame() {
+  clearInterval(tickInterval);
+  document.getElementById('fire-overlay').className = '';
+
+  const best = parseInt(localStorage.getItem('nr_best') || '0');
+  const isNew = state.score > best;
+  if (isNew) localStorage.setItem('nr_best', state.score);
+
+  document.getElementById('end-score').textContent = state.score;
+  document.getElementById('end-level').textContent = state.level;
+  const acc = state.totalQuestions > 0 ? Math.round(state.correctAnswers / state.totalQuestions * 100) : 0;
+  document.getElementById('end-acc').textContent = acc + '%';
+  document.getElementById('end-combo').textContent = COMBO_STEPS[state.bestComboIdx] + '×';
+  const avgRt = state.reactionTimes.length > 0
+    ? Math.round(state.reactionTimes.reduce((a,b)=>a+b,0) / state.reactionTimes.length)
+    : 0;
+  document.getElementById('end-speed').textContent = avgRt + 'ms';
+  document.getElementById('end-qs').textContent = state.totalQuestions;
+  document.getElementById('new-best-msg').style.display = isNew ? 'block' : 'none';
+
+  showScreen('end');
+}
+
+// ── INIT ──────────────────────────────────────────────────────
+showSplash();
+</script>
+</body>
+</html>
